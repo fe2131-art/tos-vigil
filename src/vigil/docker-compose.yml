@@ -1,0 +1,208 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Official Vigil image
+    # (valeriansaliou/vigil on
+    # Docker Hub, the project's
+    # own image), version-pinned
+    # to the v1.29.0 tag for
+    # amd64 and arm64 (verified
+    # from the Docker Hub and
+    # registry APIs), not
+    # latest. The image is
+    # bundled unmodified.
+    # Vigil is MPL-2.0
+    # licensed, bundled
+    # dependencies under their
+    # own licences, and the
+    # Vigil name is a
+    # trademark of its owner
+    # (see the .lang, disclosed
+    # in all 26 languages). It
+    # is a service health
+    # monitoring and status
+    # page app in one container
+    # on this one port; no
+    # external database is
+    # used.
+    image: valeriansaliou/vigil:v1.29.0
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # /data is the TOS app data
+    # folder. The wrapper below
+    # seeds a minimal vigil.cfg
+    # there on first start only
+    # (never overwritten
+    # afterwards), so the
+    # configuration and its
+    # randomly generated
+    # manager/reporter tokens
+    # survive recreation.
+    # Privacy: anyone who can
+    # read the app data folder
+    # can read vigil.cfg and
+    # its tokens and any
+    # notification credentials
+    # the admin adds; protect
+    # and back it up. Deleting
+    # the app data folder
+    # deletes the configuration
+    # (disclosed in all 26
+    # languages).
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+    # Web interface only (8080
+    # inside the container) at
+    # http://<NAS>:18393/. The
+    # status page itself has no
+    # login and is visible to
+    # anyone who can reach it;
+    # only the manager and
+    # reporter APIs require the
+    # randomly generated tokens
+    # in vigil.cfg. There is no
+    # fixed or packaged secret.
+    # The HTTP is unencrypted,
+    # so use it only on a
+    # trusted LAN and never
+    # expose it to the internet
+    # (see the .lang, disclosed
+    # in all 26 languages). Only
+    # this one host port is
+    # published.
+    ports:
+      - "18393:8080"
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - no_proxy=127.0.0.1,localhost
+    # user: "0:0" is a disclosed
+    # root exemption: the
+    # official image declares
+    # no user and runs as root
+    # by default, and the
+    # wrapper must seed
+    # vigil.cfg into the /data
+    # app data folder, whose
+    # ownership the package
+    # cannot assume (see the
+    # .lang, disclosed in all
+    # 26 languages).
+    # Third-party API
+    # disclosure: no external
+    # service is contacted by
+    # default (the seeded
+    # example probe only checks
+    # this app itself); probes
+    # and notifications (such
+    # as email, Slack or
+    # Telegram) contact only
+    # the targets and services
+    # the admin configures in
+    # vigil.cfg. This is
+    # disclosed in the .lang in
+    # all 26 languages.
+    user: "0:0"
+    # Wrapper: seed a minimal
+    # vigil.cfg into /data on
+    # first start only (never
+    # overwritten afterwards)
+    # with randomly generated
+    # manager and reporter
+    # tokens, chmod 600, then
+    # exec Vigil with that
+    # configuration. Edit
+    # vigil.cfg in the app data
+    # folder to add probes and
+    # notification services,
+    # then restart the app.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        mkdir -p /data
+        if [ ! -e /data/vigil.cfg ]; then
+          manager_token=$(head -c 32 /dev/urandom | base64 | tr -d '\n')
+          reporter_token=$(head -c 32 /dev/urandom | base64 | tr -d '\n')
+          {
+            printf '%s\n' '# Vigil configuration, seeded on first start.'
+            printf '%s\n' '# Edit this file to add your own probes and'
+            printf '%s\n' '# notification services, then restart the app.'
+            printf '%s\n' '# Sample: https://github.com/valeriansaliou/vigil/blob/master/config.cfg'
+            printf '%s\n' ''
+            printf '%s\n' '[server]'
+            printf '%s\n' 'log_level = "info"'
+            printf '%s\n' 'inet = "0.0.0.0:8080"'
+            printf '%s\n' 'workers = 4'
+            printf '%s\n' 'mcp_server = false'
+            printf '%s\n' 'manager_token = "'"$manager_token"'"'
+            printf '%s\n' 'reporter_token = "'"$reporter_token"'"'
+            printf '%s\n' ''
+            printf '%s\n' '[assets]'
+            printf '%s\n' 'path = "./res/assets/"'
+            printf '%s\n' ''
+            printf '%s\n' '[branding]'
+            printf '%s\n' 'page_title = "Status Page"'
+            printf '%s\n' 'page_url = "http://127.0.0.1:18393/"'
+            printf '%s\n' 'company_name = "Status Page"'
+            printf '%s\n' 'icon_color = "#14532d"'
+            printf '%s\n' 'icon_url = "data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2016%2016%27%3E%3Ccircle%20cx=%278%27%20cy=%278%27%20r=%276%27%20fill=%27%2314532d%27/%3E%3C/svg%3E"'
+            printf '%s\n' 'logo_color = "#14532d"'
+            printf '%s\n' 'logo_url = "data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2016%2016%27%3E%3Ccircle%20cx=%278%27%20cy=%278%27%20r=%276%27%20fill=%27%2314532d%27/%3E%3C/svg%3E"'
+            printf '%s\n' 'website_url = "http://127.0.0.1:18393/"'
+            printf '%s\n' 'support_url = "http://127.0.0.1:18393/"'
+            printf '%s\n' 'custom_html = ""'
+            printf '%s\n' ''
+            printf '%s\n' '[metrics]'
+            printf '%s\n' 'poll_interval = 120'
+            printf '%s\n' 'poll_retry = 2'
+            printf '%s\n' 'poll_retry_wait = 500'
+            printf '%s\n' 'poll_http_status_healthy_above = 200'
+            printf '%s\n' 'poll_http_status_healthy_below = 400'
+            printf '%s\n' 'poll_delay_dead = 10'
+            printf '%s\n' 'poll_delay_sick = 5'
+            printf '%s\n' 'poll_parallelism = 4'
+            printf '%s\n' 'push_delay_dead = 20'
+            printf '%s\n' 'push_system_cpu_sick_above = 0.90'
+            printf '%s\n' 'push_system_ram_sick_above = 0.90'
+            printf '%s\n' 'script_interval = 300'
+            printf '%s\n' 'script_parallelism = 2'
+            printf '%s\n' 'local_delay_dead = 40'
+            printf '%s\n' ''
+            printf '%s\n' '[notify]'
+            printf '%s\n' 'startup_notification = false'
+            printf '%s\n' ''
+            printf '%s\n' '[probe]'
+            printf '%s\n' ''
+            printf '%s\n' '[[probe.service]]'
+            printf '%s\n' 'id = "example"'
+            printf '%s\n' 'label = "Example"'
+            printf '%s\n' ''
+            printf '%s\n' '[[probe.service.node]]'
+            printf '%s\n' 'id = "vigil"'
+            printf '%s\n' 'label = "Vigil itself (edit vigil.cfg to add your services)"'
+            printf '%s\n' 'mode = "poll"'
+            printf '%s\n' 'replicas = ["http://127.0.0.1:8080/"]'
+            printf '%s\n' 'http_body_healthy_match = "Status Page"'
+          } > /data/vigil.cfg
+          chmod 600 /data/vigil.cfg
+        fi
+        exec vigil -c /data/vigil.cfg
+    healthcheck:
+      # HTTP probe of the status
+      # page with the image's own
+      # busybox wget (verified
+      # live: exit 0 against the
+      # running server, non-zero
+      # against a wrong port).
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+x-app-meta:
+  web:
+    port: 18393
+    protocol: http
