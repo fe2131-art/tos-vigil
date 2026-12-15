@@ -76,18 +76,11 @@ services:
     environment:
       - TZ=${TZ:-Asia/Shanghai}
       - no_proxy=127.0.0.1,localhost
-    # user: "0:0" is a disclosed
-    # root exemption: the
-    # official image declares
-    # no user and runs as root
-    # by default, and the
-    # wrapper must seed
-    # vigil.cfg into the /data
-    # app data folder, whose
-    # ownership the package
-    # cannot assume (see the
-    # .lang, disclosed in all
-    # 26 languages).
+    # V1 remediation 2026-12-15 (campaign batch B4): runs as the
+    # unprivileged uid 1000. The official image declares no
+    # user; the wrapper seeds vigil.cfg into /data, the TOS app
+    # data folder, which the installer chowns to this UID, and
+    # execs the Vigil binary directly as this user.
     # Third-party API
     # disclosure: no external
     # service is contacted by
@@ -102,7 +95,7 @@ services:
     # vigil.cfg. This is
     # disclosed in the .lang in
     # all 26 languages.
-    user: "0:0"
+    user: "1000:1000"
     # Wrapper: seed a minimal
     # vigil.cfg into /data on
     # first start only (never
